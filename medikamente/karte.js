@@ -1,7 +1,7 @@
-/* Medikamenten-Landkarte für „Deine Medikamente“ (NovoGenius, Daniel 02.12.2026, 3. Fassung, nur Computer).
+/* Medikamenten-Landkarte für „Deine Medikamente“ (NovoGenius, Daniel 02.12.2026, 4. Fassung, nur Computer).
    Karten = deine Medikamente (Farbe = Status laut Genetik), frei verschiebbar. Ersatz: altes Medikament ausgegraut dahinter,
    neues versetzt darüber. Pfeile Medikament → Medikament: bremst den Abbau (−), beschleunigt den Abbau (+, blau),
-   nicht zusammen nehmen (!, rot); dünne Linie = nur gleicher Abbauweg. Daten: interaktionen.json (Auswahl FDA-Tabellen).
+   nicht zusammen nehmen (!, rot). Keine Gene in der Karte; Pfeile laufen nie über oder unter eine fremde Karte. Daten: interaktionen.json (Auswahl FDA-Tabellen).
    Erzeugt von GENE NUGGETS/medikarte/karte_build.py – nicht von Hand ändern. */
 (function () {
   'use strict';
@@ -67,7 +67,6 @@
         if (hm.length) { L.push({ a: x.id, b: y.id, typ: 'hemmt', enz: hm, stark, auff: hm.some(auff) }); gerichtet = true; }
         if (bs.length) { L.push({ a: x.id, b: y.id, typ: 'beschl', enz: bs, stark, auff: bs.some(auff) }); gerichtet = true; }
       });
-      if (!gerichtet && EBN.ix) { const gs = a.g.filter(g => b.g.includes(g)); if (gs.length) L.push({ a: a.id, b: b.id, typ: 'ix', enz: gs, auff: gs.some(auff) }); }
     }
     /* zwei Pfeile zwischen demselben Paar: gegenläufig biegen */
     L.forEach(l => { const n = L.filter(m => (m.a === l.a && m.b === l.b) || (m.a === l.b && m.b === l.a)); if (n.length > 1) l.bieg = n.indexOf(l) % 2 ? -1 : 1; });
@@ -115,7 +114,6 @@
        <span class="mk-lt"><svg width="58" height="22"><line x1="4" y1="11" x2="44" y2="11" class="mk-ls warn"/><circle cx="29" cy="11" r="9" class="mk-lb warn"/><text x="29" y="15" class="mk-lbt">!</text></svg>nicht zusammen nehmen</span>
        <span class="mk-lt"><svg width="58" height="22"><line x1="4" y1="11" x2="44" y2="11" class="mk-ls hemmt"/><path d="M42,4 L56,11 L42,18z" class="mk-la hemmt"/><circle cx="24" cy="11" r="9" class="mk-lb hemmt"/><text x="24" y="15" class="mk-lbt">−</text></svg>bremst den Abbau (Spiegel steigt)</span>
        <span class="mk-lt"><svg width="58" height="22"><line x1="4" y1="11" x2="44" y2="11" class="mk-ls beschl"/><path d="M42,4 L56,11 L42,18z" class="mk-la beschl"/><circle cx="24" cy="11" r="9" class="mk-lb beschl"/><text x="24" y="15" class="mk-lbt">+</text></svg>beschleunigt den Abbau (Spiegel sinkt)</span>
-       <label><input type="checkbox" data-ebn="ix" ${EBN.ix ? 'checked' : ''}> <i class="mk-l ix"></i>gleicher Abbauweg</label>
        <label><input type="checkbox" data-ebn="vor" ${EBN.vor ? 'checked' : ''}> <i class="mk-l stapel"></i>Ersatz (alt ausgegraut dahinter)</label>
        <button type="button" class="mk-reset">Neu anordnen</button></div>`;
     const kartenHtml = (n, extra) => `<span class="mk-t">${ico('pillimg', '', 18)}<b>${E(n.t)}</b></span><span class="mr-s s-${n.sev}">${ico(n.ic, '', 12)}<span>${n.kurz}</span></span>${extra || ''}`;
@@ -130,28 +128,81 @@
     box.innerHTML = `${leg}
       <div class="mk-board" style="height:${H}px;width:${W}px"><svg class="mk-svg" width="100%" height="${H}"><defs>${marker('mk-a-hemmt', '#E5533D')}${marker('mk-a-beschl', '#3B82F6')}${marker('mk-a-warn', '#FF4D4D')}</defs>
         ${L.map((l, i) => { const k = KT[l.typ], wer = nm2(l.a), wen = nm2(l.b);
-          const tip = l.typ === 'warn' ? `${wer} und ${wen}: ${l.text}` : l.typ === 'ix' ? `${wer} und ${wen} werden beide über ${l.enz.join(', ')} abgebaut.` : `${wer} ${k[1]} ${wen} (über ${l.enz.join(', ')}${l.stark ? ', stark' : ''}) – ${wen}: ${k[2]}.${l.auff ? ' Dieses Enzym arbeitet bei dir zusätzlich anders.' : ''}`;
-          return `<g class="mk-e mk-e-${l.typ} ${l.stark ? 'stark' : ''} ${l.auff ? 'auff' : ''}" data-e="${i}"><title>${E(tip)}</title><path/>${k[0] ? '' : `<text class="mk-et">${E(l.enz.join(', '))}</text>`}</g>`; }).join('')}
+          const tip = l.typ === 'warn' ? `${wer} und ${wen}: ${l.text}` : `${wer} ${k[1]} ${wen}${l.stark ? ' (stark)' : ''} – ${wen}: ${k[2]}.`;
+          return `<g class="mk-e mk-e-${l.typ} ${l.stark ? 'stark' : ''}" data-e="${i}"><title>${E(tip)}</title><path/></g>`; }).join('')}
         <g class="mk-badges">${L.map((l, i) => KT[l.typ][0] ? `<g class="mk-b mk-b-${l.typ}" data-b="${i}"><circle r="13"/><text dy="5">${KT[l.typ][0]}</text></g>` : '').join('')}</g></svg>${knoten}</div>
       <p class="mk-note">Zieh die Karten, wohin du willst; antippen öffnet die Details. Pfeile zeigen, welches Medikament den Abbau eines anderen bremst (−) oder beschleunigt (+); rot mit Rufzeichen heißt: nicht zusammen nehmen. Sprich Kombinationen mit deiner Ärztin oder deinem Arzt ab – die App ändert nichts an deiner Medikation. Wechselwirkungen: Auswahl aus den FDA-Tabellen zu Abbau-Enzymen.</p>`;
     const board = box.querySelector('.mk-board');
-    const kanten = () => L.forEach((l, i) => {
-      const g = board.querySelector(`[data-e="${i}"]`), a = board.querySelector(`[data-k="${CSS.escape(l.a)}"]`), b = board.querySelector(`[data-k="${CSS.escape(l.b)}"]`); if (!g || !a || !b) return;
-      const A = { x: +a.dataset.x, y: +a.dataset.y, w: a.offsetWidth / 2 + 4, h: a.offsetHeight / 2 + 4 }, B = { x: +b.dataset.x, y: +b.dataset.y, w: b.offsetWidth / 2 + 4, h: b.offsetHeight / 2 + 4 };
-      const cut = (p, q, s) => { const dx = q.x - p.x, dy = q.y - p.y; const t = Math.min(dx ? s.w / Math.abs(dx) : 1e9, dy ? s.h / Math.abs(dy) : 1e9); return { x: p.x + dx * Math.min(t, .5), y: p.y + dy * Math.min(t, .5) }; };
-      const p1 = cut(A, B, A), p2 = cut(B, A, B), mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, bend = l.bieg ? 34 * l.bieg : l.typ === 'ix' ? 16 : 0;
-      const nx = -(p2.y - p1.y), ny = p2.x - p1.x, nl = Math.sqrt(nx * nx + ny * ny) || 1, qx = mx + nx / nl * bend, qy = my + ny / nl * bend;
-      const path = g.querySelector('path'); path.setAttribute('d', `M${p1.x},${p1.y} Q${qx},${qy} ${p2.x},${p2.y}`);
+    /* Pfeile führen nie über oder unter eine andere Karte (Daniel 02.12.2026):
+       1. Bogen (quadratische Kurve) mit immer stärkerer Biegung nach beiden Seiten, bis keine fremde Karte berührt wird;
+       2. sonst Wegsuche im Raster (A*) um die Karten herum, Weg gestrafft, Ecken gerundet. */
+    const PAD = 14, kRect = el => { const x = +el.dataset.x, y = +el.dataset.y, w = el.offsetWidth / 2, h = el.offsetHeight / 2, p = el.classList.contains('mk-paar');
+      return { k: el.dataset.k, cx: x, cy: y, x0: x - w - (p ? 22 : 0), y0: y - h - (p ? 20 : 0), x1: x + w, y1: y + h }; };
+    const segHit = (a, b, r, pad) => { let t0 = 0, t1 = 1; const dx = b.x - a.x, dy = b.y - a.y, p = [-dx, dx, -dy, dy], q = [a.x - (r.x0 - pad), (r.x1 + pad) - a.x, a.y - (r.y0 - pad), (r.y1 + pad) - a.y];
+      for (let i = 0; i < 4; i++) { if (p[i] === 0) { if (q[i] < 0) return false; } else { const t = q[i] / p[i]; if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } } } return true; };
+    const treffer = (pts, obs, pad) => { let n = 0; for (const r of obs) for (let i = 1; i < pts.length; i++) if (segHit(pts[i - 1], pts[i], r, pad)) { n++; break; } return n; };
+    const drin = (p, r, pad) => p.x > r.x0 - pad && p.x < r.x1 + pad && p.y > r.y0 - pad && p.y < r.y1 + pad;
+    const raus = (r, p, q) => { const dx = q.x - p.x, dy = q.y - p.y; let t = 1; /* p liegt in r: Austrittspunkt Richtung q (4 px Luft) */
+      if (dx > 0) t = Math.min(t, (r.x1 + 4 - p.x) / dx); if (dx < 0) t = Math.min(t, (r.x0 - 4 - p.x) / dx); if (dy > 0) t = Math.min(t, (r.y1 + 4 - p.y) / dy); if (dy < 0) t = Math.min(t, (r.y0 - 4 - p.y) / dy);
+      t = Math.max(0, t); return { x: p.x + dx * t, y: p.y + dy * t }; };
+    const quad = (p1, q, p2) => Array.from({ length: 33 }, (_, i) => { const t = i / 32, u = 1 - t; return { x: u * u * p1.x + 2 * u * t * q.x + t * t * p2.x, y: u * u * p1.y + 2 * u * t * q.y + t * t * p2.y }; });
+    const imFeld = pts => pts.every(p => p.x > 6 && p.x < W - 6 && p.y > 6 && p.y < H - 6);
+    function bogen(RA, RB, obs, bieg) {
+      const ca = { x: RA.cx, y: RA.cy }, cb = { x: RB.cx, y: RB.cy }, mx = (ca.x + cb.x) / 2, my = (ca.y + cb.y) / 2;
+      let nx = -(cb.y - ca.y), ny = cb.x - ca.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      let best = null;
+      for (const s of [0, 30, 60, 95, 135, 180, 230, 290, 360]) for (const sg of s ? [1, -1] : [1]) {
+        const b = s * sg; if (bieg && (b * bieg < 0 || s < 30)) continue;
+        const q = { x: mx + nx * b * 2, y: my + ny * b * 2 }; if (drin(q, RA, 6) || drin(q, RB, 6)) continue;
+        const p1 = raus(RA, ca, q), p2 = raus(RB, cb, q), pts = quad(p1, q, p2);
+        const hit = treffer(pts, obs, PAD) + (imFeld(pts) ? 0 : 1) + treffer(pts.slice(3, -3), [RA, RB], 0), kosten = hit * 1e6 + s;
+        if (!best || kosten < best.kosten) best = { kosten, hit, d: `M${p1.x},${p1.y} Q${q.x},${q.y} ${p2.x},${p2.y}` };
+        if (!hit) return best;
+      }
+      return best;
+    }
+    function raster(RA, RB, obs) {
+      const C = 10, gw = Math.ceil(W / C), gh = Math.ceil(H / C), blk = new Uint8Array(gw * gh), id = (x, y) => y * gw + x;
+      obs.forEach(r => { for (let x = Math.max(0, Math.floor((r.x0 - 24) / C)); x <= Math.min(gw - 1, Math.floor((r.x1 + 24) / C)); x++) for (let y = Math.max(0, Math.floor((r.y0 - 24) / C)); y <= Math.min(gh - 1, Math.floor((r.y1 + 24) / C)); y++) blk[id(x, y)] = 1; });
+      [RA, RB].forEach(r => { for (let x = Math.max(0, Math.floor(r.x0 / C)); x <= Math.min(gw - 1, Math.floor(r.x1 / C)); x++) for (let y = Math.max(0, Math.floor(r.y0 / C)); y <= Math.min(gh - 1, Math.floor(r.y1 / C)); y++) blk[id(x, y)] = 0; });
+      const cl = v => Math.max(0, Math.min(v, 1e9)), s = id(Math.min(gw - 1, cl(Math.floor(RA.cx / C))), Math.min(gh - 1, cl(Math.floor(RA.cy / C)))), z = id(Math.min(gw - 1, cl(Math.floor(RB.cx / C))), Math.min(gh - 1, cl(Math.floor(RB.cy / C))));
+      const g = new Float64Array(gw * gh).fill(Infinity), von = new Int32Array(gw * gh).fill(-1), zu = new Uint8Array(gw * gh), zx = z % gw, zy = (z / gw) | 0;
+      const hz = c => { const dx = Math.abs(c % gw - zx), dy = Math.abs(((c / gw) | 0) - zy); return dx + dy - .586 * Math.min(dx, dy); };
+      const heap = [], push = (c, f) => { heap.push([f, c]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+      const pop = () => { const t = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
+      g[s] = 0; push(s, hz(s));
+      while (heap.length) { const [, c] = pop(); if (c === z) break; if (zu[c]) continue; zu[c] = 1; const cx = c % gw, cy = (c / gw) | 0;
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { if (!dx && !dy) continue; const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= gw || y >= gh) continue; const n = id(x, y); if (blk[n] || zu[n]) continue;
+          const ng = g[c] + (dx && dy ? 1.414 : 1); if (ng < g[n]) { g[n] = ng; von[n] = c; push(n, ng + hz(n)); } } }
+      if (von[z] < 0) return null;
+      let pts = []; for (let c = z; c >= 0; c = von[c]) pts.push({ x: (c % gw) * C + C / 2, y: ((c / gw) | 0) * C + C / 2 }); pts.reverse();
+      pts[0] = { x: RA.cx, y: RA.cy }; pts[pts.length - 1] = { x: RB.cx, y: RB.cy };
+      const zug = [pts[0]]; for (let i = 0; i < pts.length - 1;) { let j = pts.length - 1; while (j > i + 1 && treffer([pts[i], pts[j]], obs, PAD + 2)) j--; zug.push(pts[j]); i = j; } /* straffen */
+      let a = 1; while (a < zug.length - 1 && drin(zug[a], RA, 4)) a++; let b = zug.length - 2; while (b > 0 && drin(zug[b], RB, 4)) b--;
+      const P = [raus(RA, zug[a - 1], zug[a])].concat(zug.slice(a, b + 1), [raus(RB, zug[b + 1], zug[b])]);
+      let d = `M${P[0].x},${P[0].y}`; for (let i = 1; i < P.length - 1; i++) { const p = P[i - 1], q = P[i], r = P[i + 1], l1 = Math.hypot(q.x - p.x, q.y - p.y), l2 = Math.hypot(r.x - q.x, r.y - q.y), rr = Math.min(18, l1 / 2, l2 / 2);
+        d += ` L${q.x + (p.x - q.x) * rr / l1},${q.y + (p.y - q.y) * rr / l1} Q${q.x},${q.y} ${q.x + (r.x - q.x) * rr / l2},${q.y + (r.y - q.y) * rr / l2}`; }
+      const e = P[P.length - 1]; return d + ` L${e.x},${e.y}`;
+    }
+    const kanten = () => { const plak = [], R = new Map([...board.querySelectorAll('.mk-n')].map(el => [el.dataset.k, kRect(el)]));
+      L.forEach((l, i) => {
+      const g = board.querySelector(`[data-e="${i}"]`), RA = R.get(l.a), RB = R.get(l.b); if (!g || !RA || !RB) return;
+      const obs = [...R.values()].filter(r => r !== RA && r !== RB);
+      const bo = bogen(RA, RB, obs, l.bieg); let d = bo && bo.d;
+      if (!bo || bo.hit) { const ra = raster(RA, RB, obs); if (ra) d = ra; }
+      const path = g.querySelector('path'); path.setAttribute('d', d);
       if (l.typ === 'hemmt' || l.typ === 'beschl') path.setAttribute('marker-end', `url(#mk-a-${l.typ})`);
       if (l.typ === 'warn') { path.setAttribute('marker-end', 'url(#mk-a-warn)'); path.setAttribute('marker-start', 'url(#mk-a-warn)'); }
-      const bx = .25 * p1.x + .5 * qx + .25 * p2.x, by = .25 * p1.y + .5 * qy + .25 * p2.y;
-      const bd = board.querySelector(`[data-b="${i}"]`); if (bd) bd.setAttribute('transform', `translate(${bx},${by})`); /* Plaketten liegen in einer eigenen obersten Ebene */
-      const t = g.querySelector('.mk-et'); if (t) { t.setAttribute('x', bx); t.setAttribute('y', by - 6); }
-    });
+      /* Plakette in die Mitte; liegt dort schon eine andere, entlang des Pfeils ausweichen */
+      let m = { x: 0, y: 0 }; try { const tl = path.getTotalLength();
+        for (const f of [.5, .42, .58, .34, .66, .27, .73]) { const q = path.getPointAtLength(tl * f); if (!m.x) m = q; if (plak.every(o => Math.hypot(o.x - q.x, o.y - q.y) > 34)) { m = q; break; } } } catch (e) { }
+      plak.push(m);
+      const bd = board.querySelector(`[data-b="${i}"]`); if (bd) bd.setAttribute('transform', `translate(${m.x},${m.y})`); /* Plaketten liegen in einer eigenen obersten Ebene */
+    }); };
     /* Überlappungen mit den echten Kartengrößen auflösen (selbst verschobene Karten bleiben, wo sie sind).
        Erst wenn die Fläche sichtbar ist – beim Zeichnen kann die Ansicht noch verborgen sein (Größe 0). */
     const fit = () => { if (!board.offsetWidth || drag) return;
-    const els = [...board.querySelectorAll('.mk-n')], R = els.map(el => ({ el, fix: !!POS[el.dataset.k], x: +el.dataset.x, y: +el.dataset.y, w: el.offsetWidth / 2 + 10, h: el.offsetHeight / 2 + 10 }));
+    const els = [...board.querySelectorAll('.mk-n')], R = els.map(el => ({ el, fix: !!POS[el.dataset.k], x: +el.dataset.x, y: +el.dataset.y, w: el.offsetWidth / 2 + 22, h: el.offsetHeight / 2 + 20 }));
     for (let it = 0; it < 120; it++) { let mv = false;
       for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], b = R[j]; const ox = a.w + b.w - Math.abs(a.x - b.x), oy = a.h + b.h - Math.abs(a.y - b.y);
         if (ox > 0 && oy > 0) { mv = true; const sx = a.x < b.x ? -1 : 1, sy = a.y < b.y ? -1 : 1, fa = a.fix ? 0 : b.fix ? 1 : .5, fb = 1 - fa;
