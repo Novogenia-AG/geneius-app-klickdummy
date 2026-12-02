@@ -19,6 +19,21 @@
   const speicherPos = () => { try { localStorage.setItem(posKey(), JSON.stringify(POS)); } catch (e) { } };
   window.ndrKarte = { setAnsicht };
 
+  /* Standardbeispiel (Daniel 02.12.2026): Wer in NovoGenius noch keine Liste gespeichert hat, bekommt ein realistisches Beispiel –
+     7 Medikamente, 2 Wechselwirkungen (Omeprazol–Clopidogrel, Omeprazol–Citalopram), 2 Ersatzvorschläge. Eine gespeicherte Liste
+     (auch eine leere) bleibt unangetastet. */
+  try {
+    if (K && typeof listeKey === 'function' && localStorage.getItem(listeKey()) === null && typeof idVonName === 'function') {
+      const ids = ['Metformin', 'Amlodipine', 'Clopidogrel', 'Omeprazole', 'Citalopram', 'Simvastatin', 'Hydralazine'].map(idVonName).filter(Boolean).map(String);
+      if (ids.length === 7) {
+        liste.length = 0; ids.forEach(i => liste.push(i));
+        [['Simvastatin', 'Rosuvastatin'], ['Hydralazine', 'Minoxidil']].forEach(([a, b]) => { const x = idVonName(a), y = idVonName(b); if (x && y) ersatz[String(x)] = String(y); });
+        speicherListe();
+        if (localStorage.getItem(KEY_ANS) === null) localStorage.setItem(KEY_ANS, 'karte');
+      }
+    }
+  } catch (e) { }
+
   /* ---------- Umschalter Liste | Landkarte in „Deine Medikamente“ ---------- */
   const vMeine0 = vMeine;
   vMeine = function () {
