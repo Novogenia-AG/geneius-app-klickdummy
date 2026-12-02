@@ -3,9 +3,11 @@
    neues versetzt darüber. Pfeile Medikament → Medikament: bremst den Abbau (−), beschleunigt den Abbau (+, blau),
    nicht zusammen nehmen (!, rot). Keine Gene in der Karte; Pfeile laufen nie über oder unter eine fremde Karte. Daten: interaktionen.json (Auswahl FDA-Tabellen).
    Erzeugt von GENE NUGGETS/medikarte/karte_build.py – nicht von Hand ändern. */
-(function () {
+(function init() {
   'use strict';
-  if (typeof vMeine !== 'function' || typeof render !== 'function') return;
+  /* Kann vor dem App-Skript laufen (Cache, schnelle Ladung): dann auf das Laden der Seite warten */
+  if (window.ndrKarte) return;
+  if (typeof vMeine !== 'function' || typeof render !== 'function') { if (document.readyState !== 'complete') addEventListener('load', init, { once: true }); return; }
   const KEY_ANS = 'ndr-meine-ansicht', KEY_POS = 'ndr-karte-pos:', KEY_EBN = 'ndr-karte-ebenen';
   const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ansicht = () => { try { return localStorage.getItem(KEY_ANS) || 'liste'; } catch (e) { return 'liste'; } };
