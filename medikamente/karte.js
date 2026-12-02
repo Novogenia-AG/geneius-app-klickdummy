@@ -304,6 +304,8 @@
 .mk-note{font-size:12.5px;opacity:.75;margin:10px 2px 0;line-height:1.45}
 @media (max-width:600px){.mk-med{min-width:128px;max-width:160px;padding:8px 30px 8px 10px}.mk-med .mk-t{font-size:12.5px}.mk-reset{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.mk-n,.mk-e path{transition:none}}
+html.gx-embed #mkarte{color:#F6ECF3}html.gx-embed .mk-reset{border-color:rgba(246,236,243,.35)}
+html.gx-embed.gx-hell #mkarte,html.light #mkarte{color:#26001D}html.gx-embed.gx-hell .mk-reset{border-color:rgba(38,0,29,.3)}
 html.gx-hell .mk-board,html.light .mk-board{background-color:#F3E6EF;background-image:radial-gradient(rgba(94,0,71,.09) 1px,transparent 1.2px);border-color:rgba(94,0,71,.15)}
 html.gx-hell .mk-et,html.light .mk-et{fill:#26001D;stroke:#F3E6EF}`;
   document.head.appendChild(css);
