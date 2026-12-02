@@ -109,4 +109,4 @@
   report(true);
 })();
 /* MED-KARTE (02.12.2026): Landkarte in "Deine Medikamente" */
-(function(){var x=document.createElement('script');x.src='karte.js?v=3edee973';document.body.appendChild(x);})();
+(function(){var x=document.createElement('script');x.src='karte.js?v=94b6c5fc';document.body.appendChild(x);})();
