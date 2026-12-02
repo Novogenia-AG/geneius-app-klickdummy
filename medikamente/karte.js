@@ -1,27 +1,17 @@
-/* Medikamenten-Landkarte für „Deine Medikamente“ (NovoGenius, Daniel 02.12.2026).
-   Zweite Ansicht neben der Liste: deine Medikamente als Karten auf einer Fläche, frei verschiebbar.
-   - Ersatzvorschlag: ausgegraute, gestrichelte Karte, Pfeil vom Medikament dorthin
-   - gemeinsamer Abbauweg: Medikamente, die dasselbe Gen/Enzym nutzen, hängen am selben Gen-Knoten
-   - Nährstoffe: Medikamentengruppe → Nährstoff deiner Rezeptur (mehr, begrenzt, weggelassen) aus DAT-CLC-NEM
-   Nur Darstellung. Liest die Daten der App (liste, ersatz, geneFuer, st …), bewertet nichts neu.
-   Erzeugt von GENE NUGGETS\medikarte\karte_build.py – nicht von Hand ändern. */
+/* Medikamenten-Landkarte für „Deine Medikamente“ (NovoGenius, Daniel 02.12.2026, 2. Fassung, nur Computer).
+   Zweite Ansicht neben der Liste: deine Medikamente als Karten (Farbe = Status laut Genetik), frei verschiebbar.
+   Linie Medikament <-> Medikament = mögliche Wechselwirkung über einen gemeinsamen Abbauweg (Gen/Enzym aus geneFuer).
+   Ersatzvorschlag: ausgegraute Karte mit Pfeil. Nur Darstellung, bewertet nichts neu.
+   Erzeugt von GENE NUGGETS/medikarte/karte_build.py – nicht von Hand ändern. */
 (function () {
   'use strict';
   if (typeof vMeine !== 'function' || typeof render !== 'function') return;
-  const DAT = {"grp":{"MED_VKA":["Phenprocoumon","Warfarin","Acenocoumarol"],"MED_DOAK":["Apixaban","Rivaroxaban","Edoxaban","Dabigatran","Acetylsalicylsäure (ASS)","Clopidogrel","Prasugrel","Ticagrelor"],"MED_PPI":["Pantoprazol","Omeprazol","Esomeprazol","Lansoprazol","Rabeprazol"],"MED_METFORMIN":["Metformin"],"MED_RETINOID":["Isotretinoin","Acitretin"],"MED_MTX":["Methotrexat"],"MED_LITHIUM":["Lithium"],"MED_AMIODARON":["Amiodaron"],"MED_LTHYROXIN":["Levothyroxin (L-Thyroxin)"],"MED_LEVODOPA":["Levodopa"],"MED_ANTIEPILEPTIKA":["Carbamazepin","Phenytoin","Phenobarbital","Primidon"],"MED_GALLENSAEUREBINDER":["Colestyramin","Colesevelam"],"MED_ISONIAZID":["Isoniazid"],"MED_BISPHOSPHONAT":["Alendronsäure","Risedronsäure","Ibandronsäure","Zoledronsäure"],"MED_TETRAZYKLIN":["Doxycyclin","Minocyclin","Tetracyclin","Ciprofloxacin","Levofloxacin","Moxifloxacin"],"MED_THIAZID":["Hydrochlorothiazid (HCT)","Chlortalidon","Indapamid"],"MED_KORTISON":["Prednisolon","Prednison","Methylprednisolon","Dexamethason","Hydrocortison"],"MED_CAPECITABIN":["Capecitabin","Fluorouracil (5-FU)"]},"reg":[["MED_VKA","VIT_E","cap"],["MED_VKA","PFLANZLICH","stop"],["MED_DOAK","VIT_E","cap"],["MED_PPI","VIT_B12","up"],["MED_PPI","MAGNESIUM","up"],["MED_METFORMIN","VIT_B12","up"],["MED_RETINOID","VIT_A","stop"],["MED_LITHIUM","JOD","stop"],["MED_AMIODARON","JOD","stop"],["MED_ANTIEPILEPTIKA","VIT_D3","up"],["MED_ANTIEPILEPTIKA","FOLICACID","up"],["MED_GALLENSAEUREBINDER","VIT_D3","up"],["MED_GALLENSAEUREBINDER","VIT_E","up"],["MED_BISPHOSPHONAT","VIT_D3","up"],["MED_BISPHOSPHONAT","CALCIUM","up"],["MED_THIAZID","CALCIUM","cap"],["MED_KORTISON","VIT_D3","up"],["MED_KORTISON","CALCIUM","up"],["MED_CAPECITABIN","FOLICACID","cap"]]};
-  const NUTNAME = { VIT_B12: 'Vitamin B12', MAGNESIUM: 'Magnesium', VIT_E: 'Vitamin E', VIT_A: 'Vitamin A', JOD: 'Jod', VIT_D3: 'Vitamin D3', FOLICACID: 'Folsäure', CALCIUM: 'Calcium', PFLANZLICH: 'Pflanzenextrakte' };
-  const AKT = { up: '↑ mehr', cap: 'max.', stop: '✕ weg', down: '↓ weniger' };
-  const AKT_LANG = { up: 'mehr davon in deiner Rezeptur', cap: 'in deiner Rezeptur begrenzt', stop: 'nicht in deiner Rezeptur', down: 'weniger davon in deiner Rezeptur' };
   const KEY_ANS = 'ndr-meine-ansicht', KEY_POS = 'ndr-karte-pos:', KEY_EBN = 'ndr-karte-ebenen';
   const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/\(.*?\)/g, '').replace(/[^a-z]/g, '');
-  const stem = s => norm(s).slice(0, 6);
-  const GRP = {}; Object.keys(DAT.grp).forEach(g => DAT.grp[g].forEach(w => { const k = stem(w); if (k.length >= 5) (GRP[k] = GRP[k] || []).push(g); }));
-  const nutFuer = id => { const k = stem(name(id)); const gs = GRP[k] || []; const out = []; gs.forEach(g => DAT.reg.forEach(r => { if (r[0] === g) out.push({ g, n: r[1], a: r[2] }); })); return out; };
   const ansicht = () => { try { return localStorage.getItem(KEY_ANS) || 'liste'; } catch (e) { return 'liste'; } };
   const setAnsicht = a => { try { localStorage.setItem(KEY_ANS, a); } catch (e) { } render(); };
-  let EBN = { gen: true, vor: true, nut: true };
-  try { Object.assign(EBN, JSON.parse(localStorage.getItem(KEY_EBN) || '{}')); } catch (e) { }
+  let EBN = { ix: true, vor: true };
+  try { const x = JSON.parse(localStorage.getItem(KEY_EBN) || '{}'); ['ix', 'vor'].forEach(k => { if (typeof x[k] === 'boolean') EBN[k] = x[k]; }); } catch (e) { }
   const posKey = () => { try { return KEY_POS + kundeSchluessel(); } catch (e) { return KEY_POS + 'x'; } };
   let POS = {}; const ladePos = () => { try { POS = JSON.parse(localStorage.getItem(posKey()) || '{}'); } catch (e) { POS = {}; } };
   const speicherPos = () => { try { localStorage.setItem(posKey(), JSON.stringify(POS)); } catch (e) { } };
@@ -42,69 +32,45 @@
   const render0 = render;
   render = function () { render0.apply(this, arguments); const m = document.getElementById('mkarte'); if (m) zeichne(m); };
 
-  /* ---------- Knoten und Kanten ---------- */
+  /* ---------- Knoten und Kanten (Daniel 02.12.2026, 2. Fassung: nur Medikamente) ----------
+     Knoten = deine Medikamente, Farbe = Status laut deiner Genetik. Kante Medikament ↔ Medikament = mögliche
+     Wechselwirkung: beide werden über dasselbe Gen/Enzym abgebaut (geneFuer der App). Arbeitet dieses Gen bei dir
+     anders (Einteilung „auffällig“), ist die Linie gelb. Ersatzvorschlag = ausgegraute Karte mit Pfeil. */
+  const auff = g => { try { return !!(K.gene && K.gene[g] && genBucket(g) === 'auffaellig'); } catch (e) { return false; } };
+  const gene = w => { try { return (geneFuer(w) || []).filter(g => K.gene && K.gene[g]); } catch (e) { return []; } };
   function daten() {
     const N = new Map(), L = [];
     const add = (id, o) => { if (!N.has(id)) N.set(id, Object.assign({ id }, o)); return N.get(id); };
-    liste.forEach(w => {
-      const s = st(w), i = stInfo(s);
-      add('m:' + w, { typ: 'med', w, t: name(w), sev: i.sev, kurz: i.kurz, ic: i.ic });
-      const er = ersatz[w];
-      if (er && EBN.vor) { const j = stInfo(st(er)); add('v:' + er, { typ: 'vor', w: er, von: w, t: name(er), sev: j.sev, kurz: j.kurz, ic: j.ic }); L.push({ a: 'm:' + w, b: 'v:' + er, typ: 'vor' }); }
-    });
-    const meds = [...N.values()].filter(n => n.typ === 'med' || n.typ === 'vor');
-    if (EBN.gen) meds.forEach(n => {
-      let gs = []; try { gs = geneFuer(n.w) || []; } catch (e) { }
-      gs.forEach(g => {
-        if (!K.gene || !K.gene[g]) return;
-        let b = 'unklar', wort = ''; try { b = genBucket(g); const k = genKopf(g); wort = klartext ? String(k.wort || '') : ''; } catch (e) { }
-        add('g:' + g, { typ: 'gen', g, t: g, sev: { normal: 'ok', auffaellig: 'warn', unklar: 'unk' }[b] || 'unk', wort: String(wort).replace(/<[^>]+>/g, '') });
-        L.push({ a: n.id, b: 'g:' + g, typ: 'gen', grau: n.typ === 'vor' });
-      });
-    });
-    if (EBN.nut) meds.forEach(n => nutFuer(n.w).forEach(x => {
-      add('n:' + x.n, { typ: 'nut', nut: x.n, t: NUTNAME[x.n] || x.n });
-      L.push({ a: n.id, b: 'n:' + x.n, typ: 'nut', akt: x.a, grau: n.typ === 'vor' });
-    }));
-    /* gemeinsam genutzte Gene: Zahl deiner Medikamente je Gen */
-    N.forEach(n => { if (n.typ === 'gen') n.anz = L.filter(l => l.b === n.id && !l.grau).length; });
+    liste.forEach(w => { const i = stInfo(st(w)); add('m:' + w, { typ: 'med', w, t: name(w), sev: i.sev, kurz: i.kurz, ic: i.ic, g: gene(w) }); });
+    if (EBN.vor) liste.forEach(w => { const er = ersatz[w]; if (!er) return; const j = stInfo(st(er));
+      add('v:' + er, { typ: 'vor', w: er, von: w, t: name(er), sev: j.sev, kurz: j.kurz, ic: j.ic, g: gene(er) }); L.push({ a: 'm:' + w, b: 'v:' + er, typ: 'vor' }); });
+    if (EBN.ix) { const ns = [...N.values()];
+      for (let i = 0; i < ns.length; i++) for (let k = i + 1; k < ns.length; k++) { const a = ns[i], b = ns[k];
+        if (a.typ === 'vor' && b.typ === 'vor') continue; if ((a.typ === 'vor' && a.von === b.w) || (b.typ === 'vor' && b.von === a.w)) continue;
+        const gs = a.g.filter(g => b.g.includes(g)); if (!gs.length) continue;
+        L.push({ a: a.id, b: b.id, typ: 'ix', gs, auff: gs.some(auff), grau: a.typ === 'vor' || b.typ === 'vor' }); } }
+    N.forEach(n => { n.ix = L.filter(l => l.typ === 'ix' && !l.grau && (l.a === n.id || l.b === n.id)).length; });
     return { N: [...N.values()], L };
   }
 
-  /* ---------- Anordnung: kleines Feder-Modell, danach frei verschiebbar ---------- */
+  /* ---------- Anordnung (Computer): Kreis, dann Feder-Modell – verbundene Medikamente rücken zusammen ---------- */
   function anordnen(N, L, W, H) {
-    const P = new Map(); const cx = W / 2, cy = H / 2;
-    if (W < 600) { /* Handy: feste Bahnen statt Feder-Modell – Gene oben, Medikamente in zwei Spalten, Nährstoffe unten */
-      const lane = (arr, y0, rowH, perRow) => arr.forEach((n, i) => { const r = Math.floor(i / perRow), c = i % perRow, k = Math.min(perRow, arr.length - r * perRow);
-        P.set(n.id, POS[n.id] ? { x: POS[n.id][0] * W, y: POS[n.id][1] * H, fix: true } : { x: W * (c + .5) / k, y: y0 + r * rowH, fix: false }); });
-      const gen = N.filter(n => n.typ === 'gen'), nut = N.filter(n => n.typ === 'nut'), med = [];
-      N.filter(n => n.typ === 'med').forEach(m => { med.push(m); const v = N.find(x => x.typ === 'vor' && x.von === m.w); if (v) med.push(v); });
-      const gRows = Math.ceil(gen.length / 2), mRows = Math.ceil(med.length / 2);
-      lane(gen, 40, 58, 2); lane(med, 40 + gRows * 58 + 40, 96, 2); lane(nut, 40 + gRows * 58 + 40 + mRows * 96 + 20, 50, 2);
-      return P; }
-    const meds = N.filter(n => n.typ === 'med');
-    N.forEach((n, i) => {
-      if (POS[n.id]) { P.set(n.id, { x: POS[n.id][0] * W, y: POS[n.id][1] * H, fix: true }); return; }
-      let x, y;
-      if (n.typ === 'med') { const k = meds.indexOf(n), a = k / Math.max(1, meds.length) * Math.PI * 2 - Math.PI / 2; x = cx + Math.cos(a) * W * .22; y = cy + Math.sin(a) * H * .26; }
-      else { const a = i * 2.399; x = cx + Math.cos(a) * W * .4; y = cy + Math.sin(a) * H * .4; }
-      P.set(n.id, { x, y, fix: false });
-    });
-    const len = { vor: 240, gen: 200, nut: 200 }, hoch = W < 600;
-    const ziel = n => n.typ === 'gen' ? (hoch ? { y: H * .1 } : { x: W * .13 }) : n.typ === 'nut' ? (hoch ? { y: H * .92 } : { x: W * .88 }) : (hoch ? { y: H * .5 } : { x: W * .5 });
-    for (let it = 0; it < 380; it++) {
+    const P = new Map(), cx = W / 2, cy = H / 2, meds = N.filter(n => n.typ === 'med').sort((a, b) => b.ix - a.ix);
+    meds.forEach((n, k) => { const a = k / Math.max(1, meds.length) * Math.PI * 2 - Math.PI / 2, r = n.ix ? .26 : .4;
+      P.set(n.id, POS[n.id] ? { x: POS[n.id][0] * W, y: POS[n.id][1] * H, fix: true } : { x: cx + Math.cos(a) * W * r, y: cy + Math.sin(a) * H * (r + .04), fix: false }); });
+    N.filter(n => n.typ === 'vor').forEach(n => { const m = P.get('m:' + n.von) || { x: cx, y: cy };
+      P.set(n.id, POS[n.id] ? { x: POS[n.id][0] * W, y: POS[n.id][1] * H, fix: true } : { x: m.x + (m.x < cx ? -200 : 200), y: m.y + 10, fix: false }); });
+    const len = { vor: 230, ix: 250 };
+    for (let it = 0; it < 420; it++) {
       const f = new Map(N.map(n => [n.id, { x: 0, y: 0 }]));
       for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
-        const a = P.get(N[i].id), b = P.get(N[j].id); let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + .01, d = Math.sqrt(d2);
-        const r = 52000 / d2; f.get(N[i].id).x += dx / d * r; f.get(N[i].id).y += dy / d * r; f.get(N[j].id).x -= dx / d * r; f.get(N[j].id).y -= dy / d * r;
-      }
-      L.forEach(l => { const a = P.get(l.a), b = P.get(l.b); if (!a || !b) return; const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + .01, k = (d - len[l.typ]) * .02;
-        f.get(l.a).x += dx / d * k * d * .02; f.get(l.a).y += dy / d * k * d * .02; f.get(l.b).x -= dx / d * k * d * .02; f.get(l.b).y -= dy / d * k * d * .02; });
-      N.forEach(n => { const p = P.get(n.id); if (p.fix) return; const q = f.get(n.id), z = ziel(n);
-        if (z.x != null) { q.x += (z.x - p.x) * (n.typ === 'med' || n.typ === 'vor' ? .02 : .08); q.y += (cy - p.y) * .004; }
-        else { q.y += (z.y - p.y) * (n.typ === 'med' || n.typ === 'vor' ? .02 : .08); q.x += (cx - p.x) * .004; }
-        const t = 1 - it / 380; p.x += Math.max(-18, Math.min(18, q.x)) * t; p.y += Math.max(-18, Math.min(18, q.y)) * t;
-        p.x = Math.max(90, Math.min(W - 90, p.x)); p.y = Math.max(40, Math.min(H - 40, p.y)); });
+        const a = P.get(N[i].id), b = P.get(N[j].id); const dx = a.x - b.x, dy = (a.y - b.y) * 1.6, d2 = dx * dx + dy * dy + .01, d = Math.sqrt(d2), r = 90000 / d2;
+        f.get(N[i].id).x += dx / d * r; f.get(N[i].id).y += dy / d * r; f.get(N[j].id).x -= dx / d * r; f.get(N[j].id).y -= dy / d * r; }
+      L.forEach(l => { const a = P.get(l.a), b = P.get(l.b); if (!a || !b) return; const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + .01, k = (d - len[l.typ]) * .03 * (l.grau ? .5 : 1);
+        f.get(l.a).x += dx / d * k; f.get(l.a).y += dy / d * k; f.get(l.b).x -= dx / d * k; f.get(l.b).y -= dy / d * k; });
+      N.forEach(n => { const p = P.get(n.id); if (p.fix) return; const q = f.get(n.id); q.x += (cx - p.x) * .006; q.y += (cy - p.y) * .012;
+        const t = 1 - it / 420; p.x += Math.max(-20, Math.min(20, q.x)) * t; p.y += Math.max(-20, Math.min(20, q.y)) * t;
+        p.x = Math.max(110, Math.min(W - 110, p.x)); p.y = Math.max(50, Math.min(H - 50, p.y)); });
     }
     return P;
   }
@@ -116,31 +82,30 @@
   function zeichne(box) {
     ladePos();
     const { N, L } = daten();
-    const W = Math.max(320, box.clientWidth || box.parentElement.clientWidth || 900), cnt = t => N.filter(n => n.typ === t).length;
-    const H = W < 600 ? 40 + Math.ceil(cnt('gen') / 2) * 58 + 40 + Math.ceil((cnt('med') + cnt('vor')) / 2) * 96 + 20 + Math.ceil(cnt('nut') / 2) * 50 + 30 : Math.max(560, 110 + 96 * Math.ceil((cnt('med') + cnt('vor')) / 2), 80 + 66 * cnt('gen'), 80 + 58 * cnt('nut'));
+    const W = Math.max(720, box.clientWidth || box.parentElement.clientWidth || 900);
+    const H = Math.max(500, 120 + 46 * N.length);
     const P = anordnen(N, L, W, H);
-    const geteilt = N.filter(n => n.typ === 'gen' && n.anz > 1).sort((a, b) => b.anz - a.anz);
-    const leg = `<div class="mk-leg">
-      <label><input type="checkbox" data-ebn="vor" ${EBN.vor ? 'checked' : ''}> <i class="mk-l vor"></i>Ersatzvorschläge</label>
-      <label><input type="checkbox" data-ebn="gen" ${EBN.gen ? 'checked' : ''}> <i class="mk-l gen"></i>Gene / Abbauwege${geteilt.map(n => ` <b class="mk-badge" title="${n.anz} deiner Medikamente nutzen ${E(n.t)}">${E(n.t)} ×${n.anz}</b>`).join('')}</label>
-      <label><input type="checkbox" data-ebn="nut" ${EBN.nut ? 'checked' : ''}> <i class="mk-l nut"></i>Nährstoffe deiner Rezeptur</label>
+    const nIx = L.filter(l => l.typ === 'ix' && !l.grau).length, nAuff = L.filter(l => l.typ === 'ix' && !l.grau && l.auff).length;
+    const pill = s => { const i = stInfo(s); return `<span class="mr-s s-${i.sev}">${ico(i.ic, '', 11)}<span>${i.kurz}</span></span>`; };
+    const leg = `<div class="mk-sum">${nIx ? `<b>${nIx}</b> mögliche Wechselwirkung${nIx > 1 ? 'en' : ''} zwischen deinen Medikamenten${nAuff ? `, davon <b class="mk-gelb">${nAuff}</b> über ein Gen, das bei dir anders arbeitet` : ''}.` : 'Zwischen deinen Medikamenten ist keine Wechselwirkung über einen gemeinsamen Abbauweg bekannt.'}</div>
+      <div class="mk-leg"><span class="mk-st">Status laut deiner Genetik: ${[0, 1, 3, 2].map(pill).join('')}</span>
+      <label><input type="checkbox" data-ebn="ix" ${EBN.ix ? 'checked' : ''}> <i class="mk-l ix"></i>mögliche Wechselwirkung</label>
+      <span class="mk-lt"><i class="mk-l ix auff"></i>über ein Gen, das bei dir anders arbeitet</span>
+      <label><input type="checkbox" data-ebn="vor" ${EBN.vor ? 'checked' : ''}> <i class="mk-l vor"></i>Ersatzvorschlag</label>
       <button type="button" class="mk-reset">Neu anordnen</button></div>`;
-    const knoten = N.map(n => {
-      const p = P.get(n.id);
-      if (n.typ === 'gen') return `<div class="mk-n mk-gen s-${n.sev}" data-k="${E(n.id)}" data-x="${p.x}" data-y="${p.y}" style="left:${p.x}px;top:${p.y}px" title="${E(n.t)} – ${E(n.wort)}"><b>${E(n.t)}</b>${n.wort ? `<small>${E(n.wort)}</small>` : ''}${n.anz > 1 ? `<span class="mk-anz" title="${n.anz} deiner Medikamente nutzen dieses Gen">${n.anz}</span>` : ''}</div>`;
-      if (n.typ === 'nut') return `<div class="mk-n mk-nut" data-k="${E(n.id)}" data-x="${p.x}" data-y="${p.y}" style="left:${p.x}px;top:${p.y}px"><span class="mk-leaf">✿</span><b>${E(n.t)}</b></div>`;
+    const knoten = N.map(n => { const p = P.get(n.id);
       return `<div class="mk-n mk-med ${n.typ === 'vor' ? 'mk-vor' : ''} c-${n.sev}" data-k="${E(n.id)}" data-x="${p.x}" data-y="${p.y}" style="left:${p.x}px;top:${p.y}px">
         ${n.typ === 'vor' ? '<span class="mk-tag">Vorschlag</span>' : ''}<span class="mk-t">${ico('pillimg', '', 18)}<b>${E(n.t)}</b></span>
         <span class="mr-s s-${n.sev}">${ico(n.ic, '', 12)}<span>${n.kurz}</span></span>
+        ${n.typ === 'med' && n.ix ? `<span class="mk-anz" title="${n.ix} mögliche Wechselwirkung${n.ix > 1 ? 'en' : ''}">${n.ix}</span>` : ''}
         ${n.typ === 'med' && !ARZT ? `<button type="button" class="mk-x" data-ersatz="${E(n.w)}" title="Ersatzvorschlag notieren">${ico('swap', '', 14)}</button>` : ''}
-        ${n.typ === 'vor' ? `<button type="button" class="mk-x" data-weg="${E(n.von)}" title="Vorschlag verwerfen">${ico('x', '', 13)}</button>` : ''}</div>`;
-    }).join('');
-    box.innerHTML = `<div class="mk-hint">Zieh die Karten, wohin du willst. Antippen öffnet die Details.</div>${leg}
+        ${n.typ === 'vor' ? `<button type="button" class="mk-x" data-weg="${E(n.von)}" title="Vorschlag verwerfen">${ico('x', '', 13)}</button>` : ''}</div>`; }).join('');
+    const nm = k => { const n = N.find(x => x.id === k); return n ? n.t : k; };
+    box.innerHTML = `${leg}
       <div class="mk-board" style="height:${H}px;width:${W}px"><svg class="mk-svg" width="100%" height="${H}"><defs>
-        <marker id="mk-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#C6D63F"/></marker>
-        <marker id="mk-ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#9FD7A8"/></marker></defs>
-        ${L.map((l, i) => `<g class="mk-e mk-e-${l.typ} ${l.grau ? 'grau' : ''} ${l.akt ? 'a-' + l.akt : ''}" data-e="${i}"><path/>${l.typ === 'vor' ? '<text class="mk-et">Vorschlag</text>' : l.typ === 'nut' ? `<text class="mk-et">${E(AKT[l.akt] || '')}</text><title>${E(AKT_LANG[l.akt] || '')}</title>` : ''}</g>`).join('')}</svg>${knoten}</div>
-      <p class="mk-note">Gleiches Gen heißt: Diese Medikamente werden über denselben Weg abgebaut. Das kann ihre Wirkung gegenseitig beeinflussen – sprich Kombinationen mit deiner Ärztin oder deinem Arzt ab. Die App ändert nichts an deiner Medikation.</p>`;
+        <marker id="mk-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#C6D63F"/></marker></defs>
+        ${L.map((l, i) => `<g class="mk-e mk-e-${l.typ} ${l.grau ? 'grau' : ''} ${l.auff ? 'auff' : ''}" data-e="${i}" ${l.gs ? `style="--w:${1.6 + l.gs.length}px"` : ''}><path/>${l.typ === 'vor' ? '<text class="mk-et">Vorschlag</text>' : `<text class="mk-et">⇄ ${E(l.gs.join(', '))}</text><title>${E(nm(l.a))} und ${E(nm(l.b))} werden beide über ${E(l.gs.join(', '))} abgebaut${l.auff ? ' – dieses Gen arbeitet bei dir anders' : ''}.</title>`}</g>`).join('')}</svg>${knoten}</div>
+      <p class="mk-note">Zieh die Karten, wohin du willst; antippen öffnet die Details. Eine Linie heißt: Beide Medikamente werden über dasselbe Gen abgebaut (Name auf der Linie) und können sich deshalb in ihrer Wirkung beeinflussen. Sprich Kombinationen mit deiner Ärztin oder deinem Arzt ab – die App ändert nichts an deiner Medikation.</p>`;
     const board = box.querySelector('.mk-board');
     const kanten = () => L.forEach((l, i) => {
       const g = board.querySelector(`[data-e="${i}"]`), a = board.querySelector(`[data-k="${CSS.escape(l.a)}"]`), b = board.querySelector(`[data-k="${CSS.escape(l.b)}"]`); if (!g || !a || !b) return;
@@ -150,7 +115,7 @@
       const p1 = cut(A, B, A), p2 = cut(B, A, B), mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, bend = l.typ === 'vor' ? 0 : 18;
       const nx = -(p2.y - p1.y), ny = p2.x - p1.x, nl = Math.sqrt(nx * nx + ny * ny) || 1, qx = mx + nx / nl * bend, qy = my + ny / nl * bend;
       const path = g.querySelector('path'); path.setAttribute('d', `M${p1.x},${p1.y} Q${qx},${qy} ${p2.x},${p2.y}`);
-      if (l.typ === 'vor') path.setAttribute('marker-end', 'url(#mk-ar)'); if (l.typ === 'nut') path.setAttribute('marker-end', 'url(#mk-ar2)');
+      if (l.typ === 'vor') path.setAttribute('marker-end', 'url(#mk-ar)');
       const t = g.querySelector('text'); if (t) { t.setAttribute('x', qx); t.setAttribute('y', qy - 6); }
     });
     /* Überlappungen mit den echten Kartengrößen auflösen (selbst verschobene Karten bleiben, wo sie sind).
@@ -180,7 +145,7 @@
         place(el, Math.max(40, Math.min(W - 40, drag.l0 + dx)), Math.max(24, Math.min(H - 24, drag.t0 + dy))); kanten(); });
       const ende = () => { if (!drag || drag.el !== el) return; el.classList.remove('drag'); const d = drag; drag = null;
         if (d.moved) { POS[d.k] = [+el.dataset.x / W, +el.dataset.y / H]; speicherPos(); }
-        else { const n = N.find(x => x.id === d.k); if (n && (n.typ === 'med' || n.typ === 'vor')) openDetail(n.w); else if (n && n.typ === 'gen' && typeof zeigeGen === 'function') zeigeGen(n.g); } };
+        else { const n = N.find(x => x.id === d.k); if (n && (n.typ === 'med' || n.typ === 'vor')) openDetail(n.w); } };
       el.addEventListener('pointerup', ende); el.addEventListener('pointercancel', ende);
     });
     box.querySelectorAll('[data-ersatz]').forEach(b => b.onclick = e => { e.stopPropagation(); openErsatz(b.dataset.ersatz); });
@@ -201,19 +166,23 @@
 .mk-leg label{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
 .mk-leg input{accent-color:#C6D63F;width:16px;height:16px}
 .mk-l{display:inline-block;width:26px;height:0;border-top:2px solid;vertical-align:middle}
-.mk-l.vor{border-color:#C6D63F;border-top-style:dashed}.mk-l.gen{border-color:#B79BD6}.mk-l.nut{border-color:#9FD7A8}
-.mk-badge{background:#F2C14E;color:#26001D;border-radius:999px;padding:1px 8px;font-size:11.5px}
 .mk-reset{margin-left:auto;border:1px solid rgba(255,255,255,.3);background:none;color:inherit;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;min-height:36px}
 .mk-board{position:relative;max-width:100%;border-radius:22px;overflow:hidden;touch-action:none;background:radial-gradient(circle at 50% 50%,rgba(140,29,110,.28),rgba(38,0,29,.55) 70%),#2A0724;
   background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.2px),radial-gradient(circle at 50% 50%,rgba(140,29,110,.28),rgba(38,0,29,.55) 70%);background-size:22px 22px,100% 100%;border:1px solid rgba(255,255,255,.12)}
 .mk-svg{position:absolute;inset:0;pointer-events:none}
 .mk-e path{fill:none;stroke-width:2;transition:opacity .2s}
+.mk-l.vor{border-color:#C6D63F;border-top-style:dashed}
 .mk-e-vor path{stroke:#C6D63F;stroke-width:2.6;stroke-dasharray:7 6}
-.mk-e-gen path{stroke:#B79BD6;opacity:.75}
-.mk-e-nut path{stroke:#9FD7A8;stroke-dasharray:2 5;stroke-linecap:round}
+.mk-sum{font-size:15px;margin:0 0 8px}.mk-sum b{font-size:17px}.mk-gelb{color:#F2C14E}
+.mk-st{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.mk-st .mr-s{transform:scale(.92)}
+.mk-lt{display:inline-flex;align-items:center;gap:7px}
+.mk-l.ix{border-color:#B79BD6;border-top-width:3px}.mk-l.ix.auff{border-color:#F2C14E}
+.mk-e-ix path{stroke:#B79BD6;stroke-width:var(--w,2.6px);opacity:.85}
+.mk-e-ix.auff path{stroke:#F2C14E;opacity:1}
+.mk-e-ix .mk-et{fill:#E7DAF5}.mk-e-ix.auff .mk-et{fill:#FFE3A1}
+.mk-med .mk-anz{top:-9px;right:-9px}
 .mk-e.grau{opacity:.45}
 .mk-et{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:#2A0724;stroke-width:4px}
-.mk-e-nut .mk-et{fill:#CFEFD4}
 .mk-hl .mk-e{opacity:.12}.mk-hl .mk-e.on{opacity:1}.mk-hl .mk-n{opacity:.35}.mk-hl .mk-n.on,.mk-hl .mk-n.drag{opacity:1}
 .mk-n{position:absolute;transform:none!important;cursor:grab;user-select:none;-webkit-user-select:none;transition:opacity .2s,box-shadow .2s;z-index:2}
 .mk-n.drag{cursor:grabbing;z-index:5;box-shadow:0 18px 40px rgba(0,0,0,.45)}
@@ -227,12 +196,7 @@
 .mk-tag{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 .mk-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:9px;border:0;display:grid;place-items:center;background:rgba(94,0,71,.1);color:#5E0047;cursor:pointer}
 .mk-x:hover{background:#5E0047;color:#fff}
-.mk-gen{min-width:84px;padding:8px 12px;border-radius:999px;text-align:center;background:#3D1738;color:#fff;border:2px solid #B79BD6;display:flex;flex-direction:column;line-height:1.15}
-.mk-gen b{font-size:13px;letter-spacing:.02em}.mk-gen small{font-size:10.5px;opacity:.8}
-.mk-gen.s-warn{border-color:#F2C14E}.mk-gen.s-ok{border-color:#7BC88A}
 .mk-anz{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;border-radius:11px;background:#F2C14E;color:#26001D;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 5px}
-.mk-nut{display:flex;align-items:center;gap:6px;padding:7px 13px;border-radius:12px;background:#1F3A28;color:#DFF5E3;border:1.5px solid #9FD7A8;font-size:13px}
-.mk-leaf{color:#9FD7A8}
 .mk-note{font-size:12.5px;opacity:.75;margin:10px 2px 0;line-height:1.45}
 @media (max-width:600px){.mk-med{min-width:128px;max-width:160px;padding:8px 30px 8px 10px}.mk-med .mk-t{font-size:12.5px}.mk-reset{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.mk-n,.mk-e path{transition:none}}
