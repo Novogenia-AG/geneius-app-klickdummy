@@ -86,11 +86,11 @@
     const P = new Map(), cx = W / 2, cy = H / 2, meds = N.slice().sort((a, b) => b.ix - a.ix);
     meds.forEach((n, k) => { const a = k / Math.max(1, meds.length) * Math.PI * 2 - Math.PI / 2, r = n.ix ? .27 : .4;
       P.set(n.id, POS[n.id] ? { x: POS[n.id][0] * W, y: POS[n.id][1] * H, fix: true } : { x: cx + Math.cos(a) * W * r, y: cy + Math.sin(a) * H * (r + .04), fix: false }); });
-    const len = { hemmt: 290, beschl: 290, warn: 290, ix: 260 };
+    const len = { hemmt: 290, beschl: 290, warn: 380, ix: 260 };
     for (let it = 0; it < 420; it++) {
       const f = new Map(N.map(n => [n.id, { x: 0, y: 0 }]));
       for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
-        const a = P.get(N[i].id), b = P.get(N[j].id); const dx = a.x - b.x, dy = (a.y - b.y) * 1.6, d2 = dx * dx + dy * dy + .01, d = Math.sqrt(d2), r = 100000 / d2;
+        const a = P.get(N[i].id), b = P.get(N[j].id); const dx = a.x - b.x, dy = (a.y - b.y) * 1.6, d2 = dx * dx + dy * dy + .01, d = Math.sqrt(d2), r = 160000 / d2;
         f.get(N[i].id).x += dx / d * r; f.get(N[i].id).y += dy / d * r; f.get(N[j].id).x -= dx / d * r; f.get(N[j].id).y -= dy / d * r; }
       L.forEach(l => { const a = P.get(l.a), b = P.get(l.b); if (!a || !b) return; const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + .01, k = (d - len[l.typ]) * (l.typ === 'ix' ? .02 : .035);
         f.get(l.a).x += dx / d * k; f.get(l.a).y += dy / d * k; f.get(l.b).x -= dx / d * k; f.get(l.b).y -= dy / d * k; });
@@ -198,7 +198,7 @@
       const path = g.querySelector('path'); path.setAttribute('d', d);
       /* Plakette in die Mitte; liegt dort schon eine andere, entlang des Pfeils ausweichen */
       let m = { x: 0, y: 0 }; try { const tl = path.getTotalLength();
-        for (const f of [.5, .42, .58, .34, .66, .27, .73]) { const q = path.getPointAtLength(tl * f); if (!m.x) m = q; if (plak.every(o => Math.hypot(o.x - q.x, o.y - q.y) > 34)) { m = q; break; } } } catch (e) { }
+        for (const f of [.5, .42, .58, .34, .66, .27, .73, .2, .8]) { const q = path.getPointAtLength(tl * f); if (!m.x) m = q; if (plak.every(o => Math.hypot(o.x - q.x, o.y - q.y) > 40)) { m = q; break; } } } catch (e) { }
       plak.push(m);
       const bd = board.querySelector(`[data-b="${i}"]`); if (bd) bd.setAttribute('transform', `translate(${m.x},${m.y})`); /* Plaketten liegen in einer eigenen obersten Ebene */
     }); };

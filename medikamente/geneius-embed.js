@@ -1,5 +1,5 @@
 /* MED-KARTE (02.12.2026): Landkarte in "Deine Medikamente" */
-(function(){var x=document.createElement('script');x.src='karte.js?v=cb9dd246';(document.body||document.head||document.documentElement).appendChild(x);})();
+(function(){var x=document.createElement('script');x.src='karte.js?v=3fd82eda';(document.body||document.head||document.documentElement).appendChild(x);})();
 /* GENEius embed shim for NOVO Drug Response (presentation only).
    Loaded only with ?embed=geneius. It does NOT compute, rate or reword anything:
    it only (1) reports the current view address to the GENEius frame,
